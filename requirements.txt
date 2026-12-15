@@ -1,6 +1,5 @@
 python-dotenv
-# lock telegram bot version
-python-telegram-bot==22.5
+python-telegram-bot
 Pillow
 matplotlib
 requests
@@ -8,8 +7,7 @@ maidenhead
 beautifulsoup4
 pyzbar
 tmdbv3api
-# pilmoji broken: https://github.com/jay3332/pilmoji/pull/40
-emoji==2.11.0
+emoji
 cairosvg
 googletrans-py
 dice

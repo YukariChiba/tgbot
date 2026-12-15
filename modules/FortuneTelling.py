@@ -1,11 +1,15 @@
-from telegram.ext import ContextTypes, CommandHandler
-from telegram import Update, InputMediaPhoto
+import logging
 import random
+
+from telegram import InputMediaPhoto, Update
+from telegram.ext import CommandHandler, ContextTypes
+
+logger = logging.getLogger(__name__)
 
 enabled = True
 
 def load():
-    print("FortuneTelling Plugin Loaded!")
+    logger.info("FortuneTelling Plugin Loaded!")
 
 async def run_senso(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     page = random.randint(1, 100)

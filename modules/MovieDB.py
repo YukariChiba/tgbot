@@ -1,7 +1,14 @@
-from telegram.ext import ContextTypes, CommandHandler
-from telegram import Update
-from tmdbv3api import TMDb, Movie, TV
+import asyncio
+import logging
 import os
+
+from telegram import Update
+from telegram.ext import CommandHandler, ContextTypes
+from tmdbv3api import TV, Movie, TMDb
+
+from utils.telegramText import escape_markdown
+
+logger = logging.getLogger(__name__)
 
 enabled = True
 
@@ -14,24 +21,31 @@ def load():
     global tmdb
     tmdb.api_key = os.getenv("MODULE_TMDB_KEY")
     tmdb.language = os.getenv("MODULE_TMDB_LANG")
-    print("MovieDB Plugin Loaded!")
+    logger.info("MovieDB Plugin Loaded!")
 
 
 async def run_tv(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     global tmdb
     arg = " ".join(context.args or [])
     if len(arg) >= 1 and len(arg) <= 40:
-        tv = TV()
-        show = tv.search(arg)
+        try:
+            show = await asyncio.wait_for(
+                asyncio.to_thread(lambda: TV().search(arg)), timeout=15
+            )
+        except Exception:
+            logger.exception("TMDB TV search failed")
+            await update.message.reply_text(
+                "`Error: Search failed.`", parse_mode='Markdown')
+            return
         if len(show) > 0:
             show = show[0]
-            returnText = "*Title*: {0}\n".format(show.name)
+            returnText = "*Title*: {0}\n".format(escape_markdown(show.name))
             if show.overview:
                 returnText = returnText + \
-                    "*Overview*: {0}\n".format(show.overview)
+                    "*Overview*: {0}\n".format(escape_markdown(show.overview))
             if show.first_air_date:
                 returnText = returnText + \
-                    "*Date*: {0}\n".format(show.first_air_date)
+                    "*Date*: {0}\n".format(escape_markdown(show.first_air_date))
             returnText = returnText + \
                 "[TMDB Link](https://www.themoviedb.org/tv/{0})".format(
                     show.id)
@@ -52,17 +66,24 @@ async def run_movie(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     global tmdb
     arg = " ".join(context.args or [])
     if len(arg) >= 1 and len(arg) <= 40:
-        movie = Movie()
-        mv = movie.search(arg)
+        try:
+            mv = await asyncio.wait_for(
+                asyncio.to_thread(lambda: Movie().search(arg)), timeout=15
+            )
+        except Exception:
+            logger.exception("TMDB movie search failed")
+            await update.message.reply_text(
+                "`Error: Search failed.`", parse_mode='Markdown')
+            return
         if len(mv) > 0:
             mv = mv[0]
-            returnText = "*Title*: {0}\n".format(mv.title)
+            returnText = "*Title*: {0}\n".format(escape_markdown(mv.title))
             if mv.overview:
                 returnText = returnText + \
-                    "*Overview*: {0}\n".format(mv.overview)
+                    "*Overview*: {0}\n".format(escape_markdown(mv.overview))
             if mv.release_date:
                 returnText = returnText + \
-                    "*Date*: {0}\n".format(mv.release_date)
+                    "*Date*: {0}\n".format(escape_markdown(mv.release_date))
             returnText = returnText + \
                 "[TMDB Link](https://www.themoviedb.org/movie/{0})".format(
                     mv.id)

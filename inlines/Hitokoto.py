@@ -1,25 +1,39 @@
+import logging
 import os
-from telegram import InlineQueryResultArticle, InputTextMessageContent
 from uuid import uuid4
+
 import requests
+from telegram import InlineQueryResultArticle, InputTextMessageContent
+
+from utils.telegramText import escape_markdown
+
+logger = logging.getLogger(__name__)
 
 enabled = True
 
 
 def load():
-    print("YiYan Inline Plugin Loaded!")
+    logger.info("YiYan Inline Plugin Loaded!")
 
 def filter(arg: str):
     return arg == ""
 
 def getYiYan():
-    r = requests.get('https://v1.hitokoto.cn')
+    r = requests.get('https://v1.hitokoto.cn', timeout=5)
+    r.raise_for_status()
     j = r.json()
-    return {"md": j["hitokoto"] + "\n\t_--" + j["from"] + "_", "desc": j["hitokoto"]}
+    return {
+        "md": escape_markdown(j["hitokoto"]) + "\n\t_--" + escape_markdown(j["from"]) + "_",
+        "desc": j["hitokoto"],
+    }
 
 
-def run():
-    yiyan = getYiYan()
+def run(querybody, _):
+    try:
+        yiyan = getYiYan()
+    except (requests.RequestException, KeyError, ValueError):
+        logger.exception("Hitokoto lookup failed")
+        return None
     return_val = InlineQueryResultArticle(
         id=str(uuid4()), title="一言", input_message_content=InputTextMessageContent(message_text=yiyan["md"], parse_mode='Markdown'), description=yiyan["desc"], thumbnail_url=os.getenv("BOTAVATAR"))
     return return_val

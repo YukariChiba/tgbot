@@ -1,15 +1,21 @@
-from telegram.ext import ContextTypes, CommandHandler
-from telegram import Update
-from telegram.constants import ChatAction
+import asyncio
+import logging
 import os
-from utils.getProfilePhoto import getUserProfilePhoto
-from PIL import Image, ImageFont
-from utils.init import getEnvSafe
-from utils.wrapTextImage import fitText
-from utils.userInfo import getUserName, getChannelName
-import emoji
-from pilmoji import Pilmoji
 import uuid
+
+import emoji
+from PIL import Image, ImageFont
+from pilmoji import Pilmoji
+from telegram import MessageOriginChannel, MessageOriginUser, Update
+from telegram.constants import ChatAction
+from telegram.ext import CommandHandler, ContextTypes
+
+from utils.getProfilePhoto import getUserProfilePhoto
+from utils.init import getEnvSafe
+from utils.userInfo import getChannelName, getUserName
+from utils.wrapTextImage import fitText, text_size
+
+logger = logging.getLogger(__name__)
 
 enabled = True
 
@@ -27,15 +33,15 @@ def load():
     chk_dir(getEnvSafe("CACHE_DIR") + "tmp/MakeQuote")
     global baseImage
     baseImage = Image.open(getEnvSafe("MODULE_MAKEQUOTE_BASEIMAGE"))
-    print("MakeQuote Plugin Loaded!")
+    logger.info("MakeQuote Plugin Loaded!")
 
 
 def putText(base, text, pos, font_size, font_type, color=None):
     useFont = ImageFont.truetype(font_type, font_size)
     if text == "":
-        _, h = base.getsize("demo", font=useFont)
+        _, h = text_size(base, "demo", useFont)
         return h
-    w, h = base.getsize(text, font=useFont)
+    w, h = text_size(base, text, useFont)
     base.text((pos[0] - w//2, pos[1]), text,
               fill=color,
               font=useFont, embedded_color=True,            emoji_scale_factor=0.8,
@@ -46,7 +52,6 @@ def putText(base, text, pos, font_size, font_type, color=None):
 def putTexts(base, text_msg, text_user, text_userid):
     currentTextSize = TEXT_SIZE
     draw = Pilmoji(base)
-    lines = 0
     textFont = ImageFont.truetype(getEnvSafe("MODULE_MAKEQUOTE_TEXTFONT"), currentTextSize)
     texts = fitText(draw, textFont, text_msg, 640, 500)
     len_texts = len(texts.split('\n'))
@@ -62,7 +67,6 @@ def putTexts(base, text_msg, text_user, text_userid):
         len_texts = len(texts.split('\n'))
 
     remaining_start = 270 - (currentTextSize * len_texts + 4) // 2
-    cnt = 0
     for text in texts.split('\n'):
         remaining_start = remaining_start + putText(
             draw,
@@ -95,7 +99,7 @@ def putTexts(base, text_msg, text_user, text_userid):
 
 
 def makeQuoteGen(user: str, usertext: str, text: str):
-    global baseImage, baseFont, userFont
+    global baseImage
     uuid_file = uuid.uuid4()
     base = baseImage.copy()
     userPhoto = Image.open(
@@ -119,36 +123,43 @@ async def makeQuote(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
             emoji.emojize("`Error: No valid text.`"), parse_mode='Markdown')
     else:
         username = None
-        if reply_to.forward_origin:
-            if reply_to.forward_origin.type == "user":
-                username = reply_to.forward_origin.sender_user.username
-                username_text = getUserName(reply_to.forward_origin.sender_user)
-            elif reply_to.forward_origin.type == "channel":
-                username = reply_to.forward_origin.chat.username
-                username_text = getChannelName(reply_to.forward_origin.chat)
-        else:
+        username_text = None
+        origin = reply_to.forward_origin
+        if isinstance(origin, MessageOriginUser):
+            username = origin.sender_user.username
+            username_text = getUserName(origin.sender_user)
+        elif isinstance(origin, MessageOriginChannel):
+            username = origin.chat.username
+            username_text = getChannelName(origin.chat)
+        elif reply_to.from_user:
             username = reply_to.from_user.username
             username_text = getUserName(reply_to.from_user)
-        if username == None:
+        if username is None or username_text is None:
             await update.message.reply_text("No username found.")
             return
         await context.bot.sendChatAction(
             chat_id=update.message.chat_id, action=ChatAction.UPLOAD_PHOTO)
-        user = getUserProfilePhoto(username)
-        if user == None:
+        user = await getUserProfilePhoto(username)
+        if user is None:
             await update.message.reply_text("No profile photo found.")
             return
+        imgfile = None
         try:
             quotetext = reply_to.text
             if update.message.quote:
                 quotetext = "...{}...".format(update.message.quote.text)
-            imgfile = makeQuoteGen(username, username_text, quotetext)
-            await update.message.reply_photo(open(imgfile, 'rb'))
-            os.remove(imgfile)
-        except Exception as e:
-            print(e)
-            await update.message.reply_text("Message too long.")
+            imgfile = await asyncio.to_thread(
+                makeQuoteGen, username, username_text, quotetext
+            )
+            with open(imgfile, 'rb') as image:
+                await update.message.reply_photo(image)
+        except Exception:
+            logger.exception("Failed to generate quote image")
+            await update.message.reply_text("Message too long or generation failed.")
             return
+        finally:
+            if imgfile and os.path.exists(imgfile):
+                os.remove(imgfile)
 
 
 handlers = [CommandHandler("makequote", makeQuote, block=False)]

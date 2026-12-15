@@ -1,15 +1,18 @@
-import os
-from telegram import InlineQueryResultArticle, InputTextMessageContent
-from uuid import uuid4
 import ipaddress
+import logging
+import os
+from uuid import uuid4
 
+from telegram import InlineQueryResultArticle, InputTextMessageContent
 from telegram._inline.inlinequery import InlineQuery
+
+logger = logging.getLogger(__name__)
 
 enabled = True
 
 
 def load():
-    print("CIDR Inline Plugin Loaded!")
+    logger.info("CIDR Inline Plugin Loaded!")
 
 def filter(arg: str):
     try:

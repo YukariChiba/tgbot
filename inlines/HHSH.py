@@ -1,15 +1,19 @@
-from pathlib import Path
-from telegram import InlineQueryResultArticle, InputTextMessageContent
+import logging
 from uuid import uuid4
+
 import requests
+from telegram import InlineQueryResultArticle, InputTextMessageContent
 from telegram._inline.inlinequery import InlineQuery
 
 from utils.init import getEnvSafe
+from utils.telegramText import escape_markdown
+
+logger = logging.getLogger(__name__)
 
 enabled = True
 
 def load():
-    print("HHSH Inline Plugin Loaded!")
+    logger.info("HHSH Inline Plugin Loaded!")
 
 def filter(arg: str):
     if arg == "":
@@ -26,19 +30,20 @@ def processResult(res):
     if "trans" in res.keys():
         if res["trans"] == []:
             return ""
-        hhshList = ', '.join(res["trans"])
+        hhshList = ', '.join(escape_markdown(x) for x in res["trans"])
     elif "inputting" in res.keys():
         if res["inputting"] == []:
             return ""
-        hhshList = ', '.join(res["inputting"])
+        hhshList = ', '.join(escape_markdown(x) for x in res["inputting"])
     else:
         return ""
-    return '*' + res["name"] + ' 的意思：*\n' + hhshList + "\n"
+    return '*' + escape_markdown(res["name"]) + ' 的意思：*\n' + hhshList + "\n"
 
 def getWords(hhsh: str):
     return_value = ""
     r = requests.post(
-        'https://lab.magiconch.com/api/nbnhhsh/guess', data={"text": hhsh})
+        'https://lab.magiconch.com/api/nbnhhsh/guess', data={"text": hhsh}, timeout=5)
+    r.raise_for_status()
     j = r.json()
     if j == []:
         return ""
@@ -47,9 +52,13 @@ def getWords(hhsh: str):
     return return_value
 
 def run(querybody: InlineQuery, _):
-    hhsh = getWords(querybody.query)
+    try:
+        hhsh = getWords(querybody.query)
+    except (requests.RequestException, ValueError, KeyError):
+        logger.exception("HHSH lookup failed")
+        return None
     if hhsh == "":
         return None
     return_val = InlineQueryResultArticle(
-        id=str(uuid4()), title="好好说话", input_message_content=InputTextMessageContent(message_text=hhsh, parse_mode='Markdown'), description=(querybody.query+"的意思"), thumbnail_url=getEnvSafe("BOTAVATAR"))
+        id=str(uuid4()), title="好好说话", input_message_content=InputTextMessageContent(message_text=hhsh, parse_mode='Markdown'), description=(querybody.query + "的意思"), thumbnail_url=getEnvSafe("BOTAVATAR"))
     return return_val

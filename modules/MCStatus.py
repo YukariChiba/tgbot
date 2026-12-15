@@ -1,13 +1,21 @@
-from telegram.ext import ContextTypes, CommandHandler
+import asyncio
+import base64
+import logging
+
+from mcstatus import JavaServer as MinecraftServer
 from telegram import Update
 from telegram.constants import ChatAction
-from mcstatus import JavaServer as MinecraftServer
-import base64
+from telegram.ext import CommandHandler, ContextTypes
+
+from utils.telegramText import escape_markdown
+
+logger = logging.getLogger(__name__)
+
 enabled = True
 
 
 def load():
-    print("MCStatus Plugin Loaded!")
+    logger.info("MCStatus Plugin Loaded!")
 
 
 def args_check(args: list[str]):
@@ -22,6 +30,10 @@ def args_check(args: list[str]):
         return False
 
 
+def _query_server(server):
+    return server.query(), server.status()
+
+
 async def run(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     port = 25565
     if context.args and args_check(context.args):
@@ -31,28 +43,48 @@ async def run(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
         try:
             await context.bot.sendChatAction(
                 chat_id=update.message.chat_id, action=ChatAction.TYPING)
-            query = server.query()
-            status = server.status()
-            if status.favicon:
+            query, status = await asyncio.wait_for(
+                asyncio.to_thread(_query_server, server), timeout=15
+            )
+            address = escape_markdown("{}:{}".format(context.args[0], port))
+            if status.icon:
                 favicon_image = base64.b64decode(
-                    status.favicon.replace("data:image/png;base64,", ""))
+                    status.icon.replace("data:image/png;base64,", ""))
                 await update.message.reply_photo(favicon_image, caption="Status for `{}`\n*Version*: `{} - {}`\n*MOTD*: `{}`\n*Players*: `{}`".format(
-                    "{}:{}".format(context.args[0], port), query.software.brand, query.software.version, query.motd, ", ".join(query.players.names)),  parse_mode='Markdown')
+                    address,
+                    escape_markdown(query.software.brand),
+                    escape_markdown(query.software.version),
+                    escape_markdown(query.motd),
+                    escape_markdown(", ".join(query.players.names))), parse_mode='Markdown')
             else:
                 await update.message.reply_text("Status for `{}`\n*Version*: `{} - {}`\n*MOTD*: `{}`\n*Players*: `{}`".format(
-                    "{}:{}".format(context.args[0], port), query.software.brand, query.software.version, query.motd, ", ".join(query.players.names)),  parse_mode='Markdown')
-        except:
+                    address,
+                    escape_markdown(query.software.brand),
+                    escape_markdown(query.software.version),
+                    escape_markdown(query.motd),
+                    escape_markdown(", ".join(query.players.names))), parse_mode='Markdown')
+        except Exception:
             try:
-                status = server.status()
-                if status.favicon:
+                status = await asyncio.wait_for(
+                    asyncio.to_thread(server.status), timeout=10
+                )
+                address = escape_markdown("{}:{}".format(context.args[0], port))
+                if status.icon:
                     favicon_image = base64.b64decode(
-                        status.favicon.replace("data:image/png;base64,", ""))
+                        status.icon.replace("data:image/png;base64,", ""))
                     await update.message.reply_photo(favicon_image, caption="Status for `{}`\n*Version*: `{}`\n*Players*: `{}/{}`".format(
-                        "{}:{}".format(context.args[0], port), status.version.name, status.players.online, status.players.max),  parse_mode='Markdown')
+                        address,
+                        escape_markdown(status.version.name),
+                        status.players.online,
+                        status.players.max), parse_mode='Markdown')
                 else:
                     await update.message.reply_text("Status for `{}`\n*Version*: `{}`\n*Players*: `{}/{}`".format(
-                        "{}:{}".format(context.args[0], port), status.version.name, status.players.online, status.players.max),  parse_mode='Markdown')
-            except:
+                        address,
+                        escape_markdown(status.version.name),
+                        status.players.online,
+                        status.players.max), parse_mode='Markdown')
+            except Exception:
+                logger.exception("Minecraft status query failed")
                 await update.message.reply_text(
                     "`Server Error.`", parse_mode='Markdown')
     else:

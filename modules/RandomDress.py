@@ -1,54 +1,60 @@
-from telegram.ext import ContextTypes, CommandHandler
-from telegram import Update
-from utils.init import getEnvSafe
-import random
 import json
+import logging
 import os
-import emoji
+import random
 import re
+
+import emoji
+from telegram import Update
+from telegram.ext import CommandHandler, ContextTypes
+
+from utils.init import getEnvSafe
+from utils.telegramText import escape_markdown
+
+logger = logging.getLogger(__name__)
 
 enabled = True
 
 dresslist = {}
-dresslist_images = []
 
 dresslist_lite = {}
-dresslist_lite_images = []
 
 dressupstream = "https://github.com/Cute-Dress/Dress/blob/master"
 dressupstream_lite = "https://github.com/KiritakeKumi/Dress-Lite/blob/master"
 
+username_re = re.compile(r"@?[a-zA-Z0-9\-]+")
+
+
 def formatMsg(photo):
-    msg = "Location: `{}`".format(photo)
+    msg = "Location: `{}`".format(escape_markdown(photo))
     return msg
 
 
 def load():
     global dresslist
-    global dresslist_images
     global dresslist_lite
-    global dresslist_lite_images
     with open(getEnvSafe("MODULE_DRESS_DATA")) as f:
         dresslist = json.load(f)
     with open(getEnvSafe("MODULE_DRESS_LITE_DATA")) as f:
         dresslist_lite = json.load(f)
-    for username in dresslist.keys():
-        dresslist_images = dresslist_images + dresslist[username]
-    for username in dresslist_lite.keys():
-        dresslist_lite_images = dresslist_lite_images + dresslist[username]
     if not os.path.exists(getEnvSafe("MODULE_DRESS_VOTE_DATA")):
         with open(getEnvSafe("MODULE_DRESS_VOTE_DATA"), "w") as f:
             json.dump({}, f)
-    print("RandomDress Plugin Loaded!")
+    logger.info("RandomDress Plugin Loaded!")
+
+
+def _parse_user(args: list[str]):
+    if len(args) != 1 or not username_re.fullmatch(args[0]):
+        return None
+    return args[0].lstrip("@")
 
 
 async def run(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     if context.args and len(context.args) >= 1:
-        if len(context.args) == 1 and re.match(r"@?[a-zA-Z0-9\-]", context.args[0]):
-            if context.args[0][0] == "@":
-                context.args[0] = context.args[0][1:]
-            if context.args[0] in dresslist.keys():
-                dress = random.choice(dresslist[context.args[0]])
+        user = _parse_user(context.args)
+        if user is not None:
+            if user in dresslist:
+                dress = random.choice(dresslist[user])
                 await update.message.reply_photo(
                     dressupstream + dress + "?raw=true", caption=formatMsg(dress), parse_mode='Markdown')
             else:
@@ -66,11 +72,10 @@ async def run(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
 
 async def runlite(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     if context.args and len(context.args) >= 1:
-        if len(context.args) == 1 and re.match(r"@?[a-zA-Z0-9\-]", context.args[0]):
-            if context.args[0][0] == "@":
-                context.args[0] = context.args[0][1:]
-            if context.args[0] in dresslist_lite.keys():
-                dress = random.choice(dresslist[context.args[0]])
+        user = _parse_user(context.args)
+        if user is not None:
+            if user in dresslist_lite:
+                dress = random.choice(dresslist_lite[user])
                 await update.message.reply_photo(
                     dressupstream_lite + dress + "?raw=true", caption=formatMsg(dress), parse_mode='Markdown')
             else:

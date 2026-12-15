@@ -1,14 +1,9 @@
 def getUserName(user):
-    ret = ""
-    if user.first_name:
-        ret = ret + user.first_name
-    ret = ret + " "
-    if user.last_name:
-        ret = ret + user.last_name
-    if ret == " ":
+    parts = [part for part in (user.first_name, user.last_name) if part]
+    if not parts:
         return "Anonymous"
-    else:
-        return ret
+    return " ".join(parts)
+
 
 def getChannelName(channel):
     if channel.title:

@@ -1,16 +1,24 @@
-from telegram.ext import CommandHandler, ContextTypes
+import asyncio
+import logging
+import os
+import re
+import uuid
+
+import emoji
+from PIL import Image, ImageDraw, ImageFont
 from telegram import Update
 from telegram.constants import ChatAction
-from utils.getProfilePhoto import getUserProfilePhoto
-from PIL import Image, ImageDraw, ImageFont
-import re
-import emoji
+from telegram.ext import CommandHandler, ContextTypes
 
+from utils.getProfilePhoto import getUserProfilePhoto
 from utils.init import getEnvSafe
+
+logger = logging.getLogger(__name__)
 
 username_pattern = re.compile("[A-Za-z0-9_]+")
 
 baseImage = None
+baseBreedImage = None
 
 enabled = True
 
@@ -21,7 +29,7 @@ def load():
     global baseImage, baseBreedImage
     baseBreedImage = Image.open(getEnvSafe("MODULE_LOVE_BREEDBASEIMAGE"))
     baseImage = Image.open(getEnvSafe("MODULE_LOVE_BASEIMAGE"))
-    print("Love Plugin Loaded!")
+    logger.info("Love Plugin Loaded!")
 
 def validUsername(arg: str):
     return arg.startswith("@") and username_pattern.fullmatch(arg[1:]) and len(arg) > 4 and len(arg) < 17
@@ -49,21 +57,21 @@ def putText(base: Image.Image, text: str, pos: tuple[int, int]):
     draw.text((pos[0]-w/2, pos[1]), text, font=font,
               stroke_fill="black", stroke_width=4)
 
-def makeLove(user1: str, user2: str, imageType: int):
+def makeLove(user1: str, user2: str, imageType: int, tmpfile: str):
     global baseImage, baseBreedImage
     if imageType == 1:
         base = baseBreedImage.copy()
     else:
         base = baseImage.copy()
-    user1Photo = Image.open(
-        getEnvSafe("CACHE_DIR") + "user_photo/" + user1.lower()).resize((200, 200))
-    user2Photo = Image.open(
-        getEnvSafe("CACHE_DIR") + "user_photo/" + user2.lower()).resize((200, 200))
+    with Image.open(getEnvSafe("CACHE_DIR") + "user_photo/" + user1.lower()) as photo1:
+        user1Photo = photo1.resize((200, 200))
+    with Image.open(getEnvSafe("CACHE_DIR") + "user_photo/" + user2.lower()) as photo2:
+        user2Photo = photo2.resize((200, 200))
     putRoundPhoto(base, user1Photo, (140, 150))
     putRoundPhoto(base, user2Photo, (660, 150))
     putText(base, "@" + user1, (240, 380))
     putText(base, "@" + user2, (760, 380))
-    base.save(getEnvSafe("CACHE_DIR") + "tmp/Love/love.webp", "WEBP")
+    base.save(tmpfile, "WEBP")
 
 
 async def love(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
@@ -85,25 +93,31 @@ async def gen(update: Update, context: ContextTypes.DEFAULT_TYPE, imageType: int
             if not update.message.from_user.username:
                 await update.message.reply_text("坏掉了，可能是没照片。")
                 return
-            user1 = getUserProfilePhoto(
-                update.message.from_user.username)
-            user2 = getUserProfilePhoto(context.args[0][1:])
             user1id = update.message.from_user.username
             user2id = context.args[0][1:]
-            if user2 == None or user1 == None:
-                await update.message.reply_text("坏掉了，可能是没照片。")
-                return
         else:
-            user1 = getUserProfilePhoto(context.args[0][1:])
-            user2 = getUserProfilePhoto(context.args[1][1:])
             user1id = context.args[0][1:]
             user2id = context.args[1][1:]
-            if user2 == None or user1 == None:
-                await update.message.reply_text("坏掉了，可能是没照片。")
-                return
-        makeLove(user1id, user2id, imageType)
-        await update.message.reply_sticker(
-            open(getEnvSafe("CACHE_DIR") + "tmp/Love/love.webp", 'rb'))
+
+        user1, user2 = await asyncio.gather(
+            getUserProfilePhoto(user1id),
+            getUserProfilePhoto(user2id),
+        )
+        if user2 is None or user1 is None:
+            await update.message.reply_text("坏掉了，可能是没照片。")
+            return
+
+        tmpfile = getEnvSafe("CACHE_DIR") + f"tmp/Love/{uuid.uuid4().hex}.webp"
+        try:
+            await asyncio.to_thread(makeLove, user1id, user2id, imageType, tmpfile)
+            with open(tmpfile, 'rb') as sticker:
+                await update.message.reply_sticker(sticker)
+        except Exception:
+            logger.exception("Failed to generate love image")
+            await update.message.reply_text("坏掉了，生成图片失败。")
+        finally:
+            if os.path.exists(tmpfile):
+                os.remove(tmpfile)
 
 
 handlers = [CommandHandler("love", love, block=False), CommandHandler(

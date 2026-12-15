@@ -1,11 +1,15 @@
-from telegram.ext import ContextTypes, CommandHandler
-from telegram import Update
+import logging
 import os
 import re
 from os import listdir
 from os.path import isfile, join
 
+from telegram import Update
+from telegram.ext import CommandHandler, ContextTypes
+
 from utils.init import getEnvSafe
+
+logger = logging.getLogger(__name__)
 
 enabled = True
 
@@ -13,7 +17,7 @@ node_pattern = re.compile("[A-Za-z0-9]+\\.[A-Za-z]+")
 
 
 def load():
-    print("Peer Plugin Loaded!")
+    logger.info("Peer Plugin Loaded!")
 
 
 async def listPeers(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:

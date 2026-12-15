@@ -1,11 +1,15 @@
-from telegram.ext import ContextTypes, CommandHandler
+import logging
+
 from telegram import Update
+from telegram.ext import CommandHandler, ContextTypes
+
+logger = logging.getLogger(__name__)
 
 enabled = True
 
 
 def load():
-    print("NoComment Plugin Loaded!")
+    logger.info("NoComment Plugin Loaded!")
 
 
 async def run(update: Update, _: ContextTypes.DEFAULT_TYPE) -> None:

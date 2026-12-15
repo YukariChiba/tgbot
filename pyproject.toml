@@ -1,4 +1,26 @@
 [tool.basedpyright]
+include = ["main.py", "modules", "inlines", "utils", "tests"]
+exclude = ["venv", ".venv", "cache", "data"]
 reportUnusedCallResult = false
 reportOptionalMemberAccess = false
 reportUnsupportedDunderAll = false
+reportUnknownParameterType = false
+reportUnknownMemberType = false
+reportUnknownVariableType = false
+reportUnknownArgumentType = false
+reportMissingTypeStubs = false
+reportAny = false
+
+[tool.ruff]
+target-version = "py313"
+line-length = 120
+extend-exclude = ["venv", ".venv", "cache", "data"]
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F", "I", "B"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "-ra"
+filterwarnings = ["ignore::DeprecationWarning"]
