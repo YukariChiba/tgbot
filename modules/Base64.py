@@ -15,14 +15,20 @@ def load():
     logger.info("Base64 Plugin Loaded!")
 
 async def _help_de(update: Update):
+    if update.message is None:
+        return
     await update.message.reply_text(
             "*Base64 decode.*\nUsage: `/b64de [code]`.", parse_mode='Markdown')
 
 async def _help_en(update: Update):
+    if update.message is None:
+        return
     await update.message.reply_text(
             "*Base64 encode.*\nUsage: `/b64en <text>`.", parse_mode='Markdown')
 
 async def run_de(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    if update.message is None:
+        return
     reply_message = update.message.reply_to_message
     if context.args and len(context.args) == 1:
         if len(context.args[0]) < 120:
@@ -54,6 +60,8 @@ async def run_de(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
         await _help_de(update)
 
 async def run_en(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    if update.message is None:
+        return
     reply_message = update.message.reply_to_message
     if context.args and len(context.args) >= 1:
         txt = " ".join(context.args)

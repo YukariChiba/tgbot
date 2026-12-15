@@ -1,6 +1,7 @@
 import json
 import logging
 import random
+from typing import TypedDict, cast
 
 from telegram import Update
 from telegram.ext import CommandHandler, ContextTypes
@@ -11,17 +12,22 @@ logger = logging.getLogger(__name__)
 
 enabled = True
 
-prob_list = []
+class _CountryWeight(TypedDict):
+    name: str
+    weight: str
+
+
+prob_list: list[_CountryWeight] = []
 
 
 def load():
     global prob_list
     with open("data/Reborn/rate.json") as f:
-        prob_list = json.load(f)
+        prob_list = cast(list[_CountryWeight], json.load(f))
     logger.info("Reborn Plugin Loaded!")
 
 
-def random_country(rng: random.Random):
+def random_country(rng: random.Random) -> str:
     return rng.choices(
         population=[i["name"] for i in prob_list],
         weights=[float(i["weight"]) for i in prob_list],
@@ -29,7 +35,7 @@ def random_country(rng: random.Random):
     )[0]
 
 
-def random_gender(rng: random.Random):
+def random_gender(rng: random.Random) -> str:
     return rng.choices(
         population=["男孩子", "女孩子", "雌雄同体"],
         weights=[0.50707, 0.48292, 0.01001],
@@ -37,7 +43,7 @@ def random_gender(rng: random.Random):
     )[0]
 
 
-def random_all(rng: random.Random | None = None):
+def random_all(rng: random.Random | None = None) -> str:
     if rng is None:
         rng = random.Random()
     if rng.random() > 0.1:
@@ -48,7 +54,7 @@ def random_all(rng: random.Random | None = None):
         return "投胎失败！\n您没能活到出生，祝您下次好运！"
 
 
-def checkarg(arg: list[str]):
+def checkarg(arg: list[str]) -> int | None:
     if len(arg) == 0:
         return random.randint(0, 100000)
     if len(arg) == 1:
@@ -58,6 +64,8 @@ def checkarg(arg: list[str]):
 
 
 async def run(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    if update.message is None:
+        return
     seed = checkarg(context.args or [])
     if seed is None:
         await update.message.reply_text(

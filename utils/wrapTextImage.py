@@ -1,33 +1,43 @@
 import logging
 import re
+from collections.abc import Callable
+from typing import cast
 
 from PIL.ImageFont import FreeTypeFont
 
 logger = logging.getLogger(__name__)
 
 
-def text_size(base, text: str, font: FreeTypeFont):
+def text_size(base: object, text: str, font: FreeTypeFont) -> tuple[int, int]:
     if hasattr(base, "textbbox"):
-        left, top, right, bottom = base.textbbox((0, 0), text, font=font)
+        textbbox = cast(
+            Callable[..., tuple[int, int, int, int]],
+            getattr(base, "textbbox"),  # noqa: B009
+        )
+        left, top, right, bottom = textbbox((0, 0), text, font=font)
         return right - left, bottom - top
     # Pilmoji exposes getsize instead of textbbox.
-    return base.getsize(text, font=font)
+    getsize = cast(
+        Callable[..., tuple[int, int]],
+        getattr(base, "getsize"),  # noqa: B009
+    )
+    return getsize(text, font=font)
 
 
-def _fits(base, text: str, font: FreeTypeFont, max_width: int) -> bool:
+def _fits(base: object, text: str, font: FreeTypeFont, max_width: int) -> bool:
     width, _ = text_size(base, text, font)
     return width <= max_width
 
 
 def fitText(
-    base,
+    base: object,
     font: FreeTypeFont,
     text: str,
     max_width: int,
     max_height: int,
     spacing: int = 4,
-):
-    words = re.compile("[a-zA-Z0-9_]+|.").findall(text)
+) -> str | None:
+    words: list[str] = re.compile("[a-zA-Z0-9_]+|.").findall(text)
     line_height = font.size
     if line_height > max_height:
         return None

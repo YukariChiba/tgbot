@@ -1,5 +1,7 @@
 import logging
 import os
+from collections.abc import Mapping, Sequence
+from typing import cast
 from uuid import uuid4
 
 import requests
@@ -25,39 +27,40 @@ def filter(arg: str):
         return arg[2:].isnumeric() and (arg.startswith("AS") or arg.startswith("as"))
 
 
-def resultText(obj, key):
+def resultText(obj: Mapping[str, object], key: str) -> str:
     if key in obj:
-        return escape_markdown(obj[key][0])
+        return escape_markdown(cast(Sequence[str], obj[key])[0])
     else:
         return "Null"
 
 
-def processResult(res):
+def processResult(res: Mapping[str, object]) -> str:
     with open(getEnvSafe("MODULE_INLINE_ASINFO_TPL"), 'r') as file:
         tpl = file.read()
-    asn = res["asn"]
-    routes = res["routes"]
+    asn = cast(dict[str, object], res["asn"])
+    routes = cast(dict[str, list[dict[str, list[str]]]], res["routes"])
+    contact_info = cast(Mapping[str, object], asn["contact-info"])
     return tpl.format(
         resultText(asn, "aut-num"),
         resultText(asn, "as-name"),
         resultText(asn, "mnt-by"),
-        resultText(asn["contact-info"], "person"),
-        resultText(asn["contact-info"], "contact"),
+        resultText(contact_info, "person"),
+        resultText(contact_info, "contact"),
         escape_markdown("\n".join([x["route"][0] for x in routes["ipv4"]])),
         escape_markdown("\n".join([x["route6"][0] for x in routes["ipv6"]])),
     )
 
 
-def getASN(asn):
+def getASN(asn: str) -> dict[str, object] | None:
     r = requests.get(
         'https://bgp-data.strexp.net/asn/AS' + asn + '.json', timeout=5)
     if r.status_code == 404:
         return None
     r.raise_for_status()
-    return r.json()
+    return cast(dict[str, object], r.json())
 
 
-def run(querybody: InlineQuery, context):
+def run(querybody: InlineQuery, _: object) -> InlineQueryResultArticle | None:
     try:
         asn_info = getASN(querybody.query[2:])
     except (requests.RequestException, ValueError):

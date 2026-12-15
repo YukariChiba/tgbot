@@ -2,7 +2,7 @@ import logging
 
 from dotenv import load_dotenv
 from telegram import Update
-from telegram.ext import Application
+from telegram.ext import Application, ContextTypes
 
 import modules as bot_modules
 from utils.init import getEnvSafe, init, setup_logging
@@ -12,7 +12,7 @@ load_dotenv()
 logger = logging.getLogger(__name__)
 
 
-async def error_handler(update: object, context) -> None:
+async def error_handler(update: object, context: ContextTypes.DEFAULT_TYPE) -> None:
     error = context.error
     if error is not None:
         logger.error(
@@ -31,7 +31,7 @@ async def error_handler(update: object, context) -> None:
 def main():
     application = Application.builder().token(getEnvSafe("BOTTOKEN")).build()
     application.add_error_handler(error_handler)
-    for plugin in bot_modules.__all__:
+    for plugin in bot_modules.plugins:
         if plugin.enabled:
             plugin.load()
             for handler in plugin.handlers:

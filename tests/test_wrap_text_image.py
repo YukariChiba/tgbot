@@ -1,26 +1,31 @@
-from typing import Any
+from typing import cast
+
+from PIL.ImageFont import FreeTypeFont
 
 from utils.wrapTextImage import fitText, text_size
 
 
 class FakeFont:
-    size = 10
-    char_width = 10
+    size: int = 10
+    char_width: int = 10
 
 
 class FakeDraw:
-    def textbbox(self, xy, text, font=None):
+    def textbbox(
+        self, _xy: tuple[int, int], text: str, font: FakeFont | None = None
+    ) -> tuple[int, int, int, int]:
         font = font or FakeFont()
         return (0, 0, len(text) * font.char_width, font.size)
 
 
 class LegacyDraw:
-    def getsize(self, text, font=None):
+    def getsize(self, text: str, font: FakeFont | None = None) -> tuple[int, int]:
         font = font or FakeFont()
         return len(text) * font.char_width, font.size
 
 
-FONT: Any = FakeFont()
+FAKE_FONT = FakeFont()
+FONT: FreeTypeFont = cast(FreeTypeFont, cast(object, FAKE_FONT))
 
 
 def test_text_size_prefers_textbbox():
@@ -42,7 +47,7 @@ def test_fit_text_wraps_and_respects_width():
     lines = result.splitlines()
     assert len(lines) == 2
     assert "".join(lines) == "hello world"
-    assert all(len(line) * FONT.char_width <= 60 for line in lines)
+    assert all(len(line) * FAKE_FONT.char_width <= 60 for line in lines)
 
 
 def test_fit_text_hyphenates_long_word():

@@ -59,7 +59,7 @@ def queryICAO(code: str):
     }
 
 
-def run(querybody: InlineQuery, _):
+def run(querybody: InlineQuery, _: object) -> InlineQueryResultArticle | None:
     ICAO = queryICAO(querybody.query)
     if ICAO == "":
         return None

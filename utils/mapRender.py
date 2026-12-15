@@ -8,7 +8,7 @@ from PIL import Image
 UA = 'tgbot@YukariChiba/1.0'
 
 
-def deg2num(lat_deg, lon_deg, zoom):
+def deg2num(lat_deg: float, lon_deg: float, zoom: int) -> tuple[float, float]:
     lat_rad = math.radians(lat_deg)
     n = 2.0 ** zoom
     xtile = (lon_deg + 180.0) / 360.0 * n
@@ -17,7 +17,7 @@ def deg2num(lat_deg, lon_deg, zoom):
     return (xtile, ytile)
 
 
-def num2deg(xtile, ytile, zoom):
+def num2deg(xtile: float, ytile: float, zoom: int) -> tuple[float, float]:
     n = 2.0 ** zoom
     lon_deg = xtile / n * 360.0 - 180.0
     lat_rad = math.atan(math.sinh(math.pi * (1 - 2 * ytile / n)))
@@ -25,7 +25,7 @@ def num2deg(xtile, ytile, zoom):
     return (lat_deg, lon_deg)
 
 
-def getImageCluster(lat_deg, lon_deg, lat_deg2, lon_deg2, zoom):
+def getImageCluster(lat_deg: float, lon_deg: float, lat_deg2: float, lon_deg2: float, zoom: int) -> Image.Image:
     smurl = r"https://tile.openstreetmap.org/{0}/{1}/{2}.png"
     xmax, ymin = deg2num(lat_deg2, lon_deg2, zoom)
     xmin, ymax = deg2num(lat_deg, lon_deg, zoom)
@@ -49,7 +49,7 @@ if __name__ == '__main__':
     import matplotlib.pyplot as plt
     import numpy as np
     a = getImageCluster(38.5, -77.04, 39.5,  -76.04, 4)
-    fig = plt.figure()
+    fig = plt.figure()  # pyright: ignore[reportUnknownMemberType]
     fig.patch.set_facecolor('white')
-    plt.imshow(np.asarray(a))
-    plt.show()
+    plt.imshow(np.asarray(a))  # pyright: ignore[reportUnknownMemberType]
+    plt.show()  # pyright: ignore[reportUnknownMemberType]

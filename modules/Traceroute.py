@@ -65,6 +65,8 @@ async def exec_trace(ip: str, protocol: int = 0):
 
 async def traceCallback(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     query = update.callback_query
+    if query is None:
+        return
     await query.answer()
     message = query.message
     if not isinstance(message, Message):
@@ -84,6 +86,8 @@ async def traceCallback(update: Update, context: ContextTypes.DEFAULT_TYPE) -> N
 
 
 async def trace(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    if update.message is None:
+        return
     if not context.args or len(context.args) != 1 or not validate_host(context.args[0]):
         await update.message.reply_text(
             "*Traceroute to a host.*\nUsage: `/trace {IP}`.", parse_mode='Markdown')
@@ -97,6 +101,8 @@ async def trace(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
 
 
 async def trace4(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    if update.message is None:
+        return
     if not context.args or len(context.args) != 1 or not validate_host(context.args[0]):
         await update.message.reply_text(
             "*Traceroute to a host using IPv4.*\nUsage: `/trace4 {IP}`.", parse_mode='Markdown')
@@ -110,6 +116,8 @@ async def trace4(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
 
 
 async def trace6(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    if update.message is None:
+        return
     if not context.args or len(context.args) != 1 or not validate_host(context.args[0]):
         await update.message.reply_text(
             "*Traceroute to a host using IPv6.*\nUsage: `/trace6 {IP}`.", parse_mode='Markdown')

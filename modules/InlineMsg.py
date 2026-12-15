@@ -1,7 +1,9 @@
 import asyncio
 import logging
+from collections.abc import Sequence
+from typing import cast
 
-from telegram import Update
+from telegram import InlineQueryResult, Update
 from telegram.ext import ContextTypes, InlineQueryHandler
 
 import inlines as inline_plugins
@@ -15,7 +17,7 @@ INLINE_TIMEOUT_SECONDS = 8
 
 
 def load():
-    for plugin in inline_plugins.__all__:
+    for plugin in inline_plugins.plugins:
         if plugin.enabled:
             plugin.load()
     logger.info("Inline Plugin Loaded!")
@@ -23,9 +25,11 @@ def load():
 
 async def run(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     query = update.inline_query
-    results = []
+    if query is None:
+        return
+    results: list[InlineQueryResult] = []
     cache_time = int(getEnvSafe("MODULE_INLINE_CACHETIME"))
-    for plugin in inline_plugins.__all__:
+    for plugin in inline_plugins.plugins:
         if not plugin.enabled:
             continue
         try:
@@ -36,7 +40,7 @@ async def run(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
             continue
 
         try:
-            return_message = await asyncio.wait_for(
+            return_message: object = await asyncio.wait_for(
                 asyncio.to_thread(plugin.run, query, context),
                 timeout=INLINE_TIMEOUT_SECONDS,
             )
@@ -47,13 +51,15 @@ async def run(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
         if return_message is None or return_message == "":
             continue
         if isinstance(return_message, (list, tuple)):
-            results.extend(item for item in return_message if item)
+            results.extend(
+                item for item in cast(Sequence[InlineQueryResult], return_message) if item
+            )
         else:
-            results.append(return_message)
+            results.append(cast(InlineQueryResult, return_message))
         if getattr(plugin, "NOCACHE", False):
             cache_time = 0
 
-    await update.inline_query.answer(
+    await query.answer(
         results[:50], cache_time=cache_time, is_personal=True
     )
 

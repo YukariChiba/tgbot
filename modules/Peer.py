@@ -21,6 +21,8 @@ def load():
 
 
 async def listPeers(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    if update.message is None:
+        return
     if update.message.chat.type == 'private':
         if len(context.args or []) == 0:
             peerfiles = [f.replace(".md", "") for f in listdir(getEnvSafe("MODULE_PEER_FILES")) if isfile(
@@ -33,6 +35,8 @@ async def listPeers(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
 
 
 async def run(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    if update.message is None:
+        return
     if update.message.chat.type == 'private':
         if context.args and len(context.args) == 1:
             arg = context.args[0]

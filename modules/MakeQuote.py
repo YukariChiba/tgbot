@@ -2,6 +2,7 @@ import asyncio
 import logging
 import os
 import uuid
+from typing import Protocol, cast
 
 import emoji
 from PIL import Image, ImageFont
@@ -28,6 +29,20 @@ USER_SIZE = 28
 CODE_SIZE = 20
 
 
+class _TextRenderer(Protocol):
+    def __call__(
+        self,
+        xy: tuple[int, int],
+        text: str,
+        *,
+        fill: str | None = None,
+        font: object = None,
+        embedded_color: bool = False,
+        emoji_scale_factor: float = 1.0,
+        emoji_position_offset: tuple[int, int] = (0, 0),
+    ) -> None: ...
+
+
 def load():
     from utils.init import chk_dir
     chk_dir(getEnvSafe("CACHE_DIR") + "tmp/MakeQuote")
@@ -36,24 +51,39 @@ def load():
     logger.info("MakeQuote Plugin Loaded!")
 
 
-def putText(base, text, pos, font_size, font_type, color=None):
+def putText(
+    base: Pilmoji,
+    text: str,
+    pos: tuple[int, int],
+    font_size: int,
+    font_type: str,
+    color: str | None = None,
+) -> int:
     useFont = ImageFont.truetype(font_type, font_size)
     if text == "":
         _, h = text_size(base, "demo", useFont)
         return h
     w, h = text_size(base, text, useFont)
-    base.text((pos[0] - w//2, pos[1]), text,
-              fill=color,
-              font=useFont, embedded_color=True,            emoji_scale_factor=0.8,
-              emoji_position_offset=(0, font_size//2))
+    renderer = cast(_TextRenderer, getattr(base, "text"))  # noqa: B009
+    renderer(
+        (pos[0] - w//2, pos[1]),
+        text,
+        fill=color,
+        font=useFont,
+        embedded_color=True,
+        emoji_scale_factor=0.8,
+        emoji_position_offset=(0, font_size//2),
+    )
     return h
 
 
-def putTexts(base, text_msg, text_user, text_userid):
+def putTexts(base: Image.Image, text_msg: str, text_user: str, text_userid: str) -> None:
     currentTextSize = TEXT_SIZE
     draw = Pilmoji(base)
     textFont = ImageFont.truetype(getEnvSafe("MODULE_MAKEQUOTE_TEXTFONT"), currentTextSize)
     texts = fitText(draw, textFont, text_msg, 640, 500)
+    if texts is None:
+        raise ValueError("Text does not fit")
     len_texts = len(texts.split('\n'))
 
     # Scaling, need recalc
@@ -64,6 +94,8 @@ def putTexts(base, text_msg, text_user, text_userid):
             currentTextSize = TEXT_SIZE_LARGE
         textFont = ImageFont.truetype(getEnvSafe("MODULE_MAKEQUOTE_TEXTFONT"), currentTextSize)
         texts = fitText(draw, textFont, text_msg, 640, 500)
+        if texts is None:
+            raise ValueError("Text does not fit")
         len_texts = len(texts.split('\n'))
 
     remaining_start = 270 - (currentTextSize * len_texts + 4) // 2
@@ -73,7 +105,7 @@ def putTexts(base, text_msg, text_user, text_userid):
             text,
             (CENTER_POS, remaining_start),
             currentTextSize,
-            os.getenv("MODULE_MAKEQUOTE_TEXTFONT")
+            getEnvSafe("MODULE_MAKEQUOTE_TEXTFONT")
         ) + 4
 
     remaining_start = remaining_start + currentTextSize // 2
@@ -83,7 +115,7 @@ def putTexts(base, text_msg, text_user, text_userid):
         text_user,
         (CENTER_POS, remaining_start),
         USER_SIZE,
-        os.getenv("MODULE_MAKEQUOTE_USERFONT")
+        getEnvSafe("MODULE_MAKEQUOTE_USERFONT")
     ) + 4
 
     remaining_start = remaining_start + USER_SIZE // 2
@@ -93,12 +125,12 @@ def putTexts(base, text_msg, text_user, text_userid):
         text_userid,
         (CENTER_POS, remaining_start),
         CODE_SIZE,
-        os.getenv("MODULE_MAKEQUOTE_CODEFONT"),
+        getEnvSafe("MODULE_MAKEQUOTE_CODEFONT"),
         color="gray"
     )
 
 
-def makeQuoteGen(user: str, usertext: str, text: str):
+def makeQuoteGen(user: str, usertext: str, text: str) -> str:
     global baseImage
     uuid_file = uuid.uuid4()
     base = baseImage.copy()
@@ -114,6 +146,8 @@ def makeQuoteGen(user: str, usertext: str, text: str):
 
 
 async def makeQuote(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    if update.message is None:
+        return
     reply_to = update.message.reply_to_message
     if not reply_to:
         await update.message.reply_text(

@@ -64,6 +64,8 @@ async def exec_ping(ip: str, protocol: int = 0):
 
 async def pingCallback(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     query = update.callback_query
+    if query is None:
+        return
     await query.answer()
     message = query.message
     if not isinstance(message, Message):
@@ -83,6 +85,8 @@ async def pingCallback(update: Update, context: ContextTypes.DEFAULT_TYPE) -> No
 
 
 async def ping(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    if update.message is None:
+        return
     if not context.args or len(context.args) != 1 or not validate_host(context.args[0]):
         await update.message.reply_text(
             "*Ping a host.*\nUsage: `/ping {IP}`.", parse_mode='Markdown')
@@ -96,6 +100,8 @@ async def ping(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
 
 
 async def ping4(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    if update.message is None:
+        return
     if not context.args or len(context.args) != 1 or not validate_host(context.args[0]):
         await update.message.reply_text(
             "*Ping a host using IPv4.*\nUsage: `/ping4 {IP}`.", parse_mode='Markdown')
@@ -109,6 +115,8 @@ async def ping4(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
 
 
 async def ping6(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    if update.message is None:
+        return
     if not context.args or len(context.args) != 1 or not validate_host(context.args[0]):
         await update.message.reply_text(
             "*Ping a host using IPv6.*\nUsage: `/ping6 {IP}`.", parse_mode='Markdown')

@@ -26,7 +26,7 @@ def getCIDR(itf: str):
     return "*Query*：`{0}`\n*Prefix*：`{1}`\n*Netmask*：`{2}`".format(itf, cidr.with_prefixlen, cidr.netmask)
 
 
-def run(querybody: InlineQuery, _):
+def run(querybody: InlineQuery, _: object) -> InlineQueryResultArticle:
     cidr = getCIDR(querybody.query)
     return_val = InlineQueryResultArticle(
         id=str(uuid4()), title="CIDR", input_message_content=InputTextMessageContent(message_text=cidr, parse_mode='Markdown'), description=querybody.query + " 的 CIDR 写法", thumbnail_url=os.getenv("BOTAVATAR"))

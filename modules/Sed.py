@@ -16,6 +16,8 @@ def load():
 
 
 async def run(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    if update.message is None:
+        return
     reply_message = update.message.reply_to_message
     if reply_message and context.args and len(context.args) == 2:
         if reply_message.text:

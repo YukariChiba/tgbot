@@ -59,6 +59,7 @@ def putText(base: Image.Image, text: str, pos: tuple[int, int]):
 
 def makeLove(user1: str, user2: str, imageType: int, tmpfile: str):
     global baseImage, baseBreedImage
+    assert baseImage is not None and baseBreedImage is not None
     if imageType == 1:
         base = baseBreedImage.copy()
     else:
@@ -83,6 +84,8 @@ async def breed(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
 
 
 async def gen(update: Update, context: ContextTypes.DEFAULT_TYPE, imageType: int) -> None:
+    if update.message is None:
+        return
     if not context.args or not validArg(context.args):
         await update.message.reply_text(
             emoji.emojize(":heart_with_arrow: *跟某人/让两人贴贴.*\nUsage: `/love {@someone} [@anotherone]`.\n_Alias:_ `/tie`"), parse_mode='Markdown')
@@ -90,10 +93,11 @@ async def gen(update: Update, context: ContextTypes.DEFAULT_TYPE, imageType: int
         await context.bot.sendChatAction(
             chat_id=update.message.chat_id, action=ChatAction.UPLOAD_PHOTO)
         if len(context.args) == 1:
-            if not update.message.from_user.username:
+            from_user = update.message.from_user
+            if from_user is None or not from_user.username:
                 await update.message.reply_text("坏掉了，可能是没照片。")
                 return
-            user1id = update.message.from_user.username
+            user1id = from_user.username
             user2id = context.args[0][1:]
         else:
             user1id = context.args[0][1:]

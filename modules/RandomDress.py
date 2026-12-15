@@ -3,6 +3,7 @@ import logging
 import os
 import random
 import re
+from typing import cast
 
 import emoji
 from telegram import Update
@@ -15,9 +16,9 @@ logger = logging.getLogger(__name__)
 
 enabled = True
 
-dresslist = {}
+dresslist: dict[str, list[str]] = {}
 
-dresslist_lite = {}
+dresslist_lite: dict[str, list[str]] = {}
 
 dressupstream = "https://github.com/Cute-Dress/Dress/blob/master"
 dressupstream_lite = "https://github.com/KiritakeKumi/Dress-Lite/blob/master"
@@ -25,7 +26,7 @@ dressupstream_lite = "https://github.com/KiritakeKumi/Dress-Lite/blob/master"
 username_re = re.compile(r"@?[a-zA-Z0-9\-]+")
 
 
-def formatMsg(photo):
+def formatMsg(photo: str) -> str:
     msg = "Location: `{}`".format(escape_markdown(photo))
     return msg
 
@@ -34,24 +35,26 @@ def load():
     global dresslist
     global dresslist_lite
     with open(getEnvSafe("MODULE_DRESS_DATA")) as f:
-        dresslist = json.load(f)
+        dresslist = cast(dict[str, list[str]], json.load(f))
     with open(getEnvSafe("MODULE_DRESS_LITE_DATA")) as f:
-        dresslist_lite = json.load(f)
+        dresslist_lite = cast(dict[str, list[str]], json.load(f))
     if not os.path.exists(getEnvSafe("MODULE_DRESS_VOTE_DATA")):
         with open(getEnvSafe("MODULE_DRESS_VOTE_DATA"), "w") as f:
             json.dump({}, f)
     logger.info("RandomDress Plugin Loaded!")
 
 
-def _parse_user(args: list[str]):
+def parse_user(args: list[str]) -> str | None:
     if len(args) != 1 or not username_re.fullmatch(args[0]):
         return None
     return args[0].lstrip("@")
 
 
 async def run(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    if update.message is None:
+        return
     if context.args and len(context.args) >= 1:
-        user = _parse_user(context.args)
+        user = parse_user(context.args)
         if user is not None:
             if user in dresslist:
                 dress = random.choice(dresslist[user])
@@ -71,8 +74,10 @@ async def run(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
 
 
 async def runlite(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    if update.message is None:
+        return
     if context.args and len(context.args) >= 1:
-        user = _parse_user(context.args)
+        user = parse_user(context.args)
         if user is not None:
             if user in dresslist_lite:
                 dress = random.choice(dresslist_lite[user])

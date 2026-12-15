@@ -30,11 +30,13 @@ def args_check(args: list[str]):
         return False
 
 
-def _query_server(server):
+def _query_server(server: MinecraftServer):
     return server.query(), server.status()
 
 
 async def run(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    if update.message is None:
+        return
     port = 25565
     if context.args and args_check(context.args):
         if len(context.args) == 2:
@@ -55,14 +57,14 @@ async def run(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
                     escape_markdown(query.software.brand),
                     escape_markdown(query.software.version),
                     escape_markdown(query.motd),
-                    escape_markdown(", ".join(query.players.names))), parse_mode='Markdown')
+                    escape_markdown(", ".join(query.players.list))), parse_mode='Markdown')
             else:
                 await update.message.reply_text("Status for `{}`\n*Version*: `{} - {}`\n*MOTD*: `{}`\n*Players*: `{}`".format(
                     address,
                     escape_markdown(query.software.brand),
                     escape_markdown(query.software.version),
                     escape_markdown(query.motd),
-                    escape_markdown(", ".join(query.players.names))), parse_mode='Markdown')
+                    escape_markdown(", ".join(query.players.list))), parse_mode='Markdown')
         except Exception:
             try:
                 status = await asyncio.wait_for(

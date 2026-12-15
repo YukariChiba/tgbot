@@ -31,12 +31,14 @@ def checkarg(arg: str):
     return True
 
 
-def _render_map(loc, lat2, lon2, zoom, tmpfile: str):
+def _render_map(loc: tuple[float, float], lat2: float, lon2: float, zoom: int, tmpfile: str):
     imagecluster = getImageCluster(loc[0], loc[1], lat2, lon2, zoom)
     imagecluster.save(tmpfile)
 
 
 async def run(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    if update.message is None:
+        return
     if not context.args or len(context.args) != 1:
         await update.message.reply_text(emoji.emojize(
             ":globe_with_meridians: *Check the location of a maidenhead code.*\nUsage: `/maidenhead {CODE}`."), parse_mode='Markdown')
@@ -69,7 +71,7 @@ async def run(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
                 loc,
                 loc[0] + zonestep[0] * 1.1,
                 loc[1] + zonestep[1] * 1.1,
-                zonestep[2],
+                int(zonestep[2]),
                 tmpfile,
             )
             os.replace(tmpfile, cached)

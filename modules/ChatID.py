@@ -13,6 +13,8 @@ def load():
 
 
 async def run(update: Update, _: ContextTypes.DEFAULT_TYPE) -> None:
+    if update.message is None:
+        return
     await update.message.reply_text(
         "*Chat ID:* " + str(update.message.chat.id), parse_mode='Markdown')
 

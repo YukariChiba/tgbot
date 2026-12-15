@@ -1,6 +1,10 @@
 import inspect
 from types import SimpleNamespace
-from typing import Any, cast
+from typing import cast
+
+import pytest
+from telegram import InlineQueryResultArticle, InputTextMessageContent
+from telegram._inline.inlinequery import InlineQuery
 
 import inlines
 from inlines import (
@@ -15,12 +19,17 @@ from inlines import (
 )
 
 
-def _query(text: str) -> Any:
-    return SimpleNamespace(query=text)
+def _query(text: str) -> InlineQuery:
+    return cast(InlineQuery, cast(object, SimpleNamespace(query=text)))
+
+
+def _content(result: InlineQueryResultArticle | None) -> InputTextMessageContent:
+    assert result is not None
+    return cast(InputTextMessageContent, result.input_message_content)
 
 
 def test_all_inline_run_functions_accept_query_and_context():
-    for plugin in inlines.__all__:
+    for plugin in inlines.plugins:
         params = [
             p for p in inspect.signature(plugin.run).parameters.values()
             if p.kind in (p.POSITIONAL_ONLY, p.POSITIONAL_OR_KEYWORD)
@@ -50,7 +59,7 @@ def test_yes_or_not_filter_and_run():
     assert YesOrNot.filter("这样可以吗？")
     assert not YesOrNot.filter("no question")
     result = YesOrNot.run(_query("a_b?"), None)
-    assert "a\\_b?" in cast(Any, result.input_message_content).message_text
+    assert "a\\_b?" in _content(result).message_text
 
 
 def test_text_filters():
@@ -65,13 +74,13 @@ def test_text_filters():
     assert not Hitokoto.filter("text")
 
 
-def test_djt_run_uses_random_choice_and_escapes(monkeypatch):
+def test_djt_run_uses_random_choice_and_escapes(monkeypatch: pytest.MonkeyPatch):
     monkeypatch.setattr(DJT, "contentList", [{"content": "a_b"}])
     result = DJT.run(_query(""), None)
-    assert cast(Any, result.input_message_content).message_text == "a\\_b"
+    assert _content(result).message_text == "a\\_b"
 
 
-def test_airports_indexed_lookup(monkeypatch):
+def test_airports_indexed_lookup(monkeypatch: pytest.MonkeyPatch):
     airport = {
         "icao": "ZUUU",
         "iata": "CTU",
@@ -85,4 +94,4 @@ def test_airports_indexed_lookup(monkeypatch):
     assert Airports.filter("CTU")
     assert not Airports.filter("XXXX")
     result = Airports.run(_query("ctu"), None)
-    assert "Chengdu Shuangliu" in cast(Any, result.input_message_content).message_text
+    assert "Chengdu Shuangliu" in _content(result).message_text

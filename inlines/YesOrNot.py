@@ -26,7 +26,7 @@ def filter(arg: str):
         return False
 
 
-def run(querybody: InlineQuery, _):
+def run(querybody: InlineQuery, _: object) -> InlineQueryResultArticle:
     if random.randint(1, 100) % 2 == 1:
         randVal = "准 / Yes"
     else:

@@ -2,14 +2,7 @@
 include = ["main.py", "modules", "inlines", "utils", "tests"]
 exclude = ["venv", ".venv", "cache", "data"]
 reportUnusedCallResult = false
-reportOptionalMemberAccess = false
-reportUnsupportedDunderAll = false
-reportUnknownParameterType = false
-reportUnknownMemberType = false
-reportUnknownVariableType = false
-reportUnknownArgumentType = false
 reportMissingTypeStubs = false
-reportAny = false
 
 [tool.ruff]
 target-version = "py313"

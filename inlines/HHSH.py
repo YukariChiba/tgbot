@@ -1,4 +1,6 @@
 import logging
+from collections.abc import Mapping
+from typing import cast
 from uuid import uuid4
 
 import requests
@@ -26,32 +28,34 @@ def filter(arg: str):
             word = words[0]
             return word.isalnum()
 
-def processResult(res):
-    if "trans" in res.keys():
-        if res["trans"] == []:
+def processResult(res: Mapping[str, object]) -> str:
+    if "trans" in res:
+        trans = cast(list[str], res["trans"])
+        if trans == []:
             return ""
-        hhshList = ', '.join(escape_markdown(x) for x in res["trans"])
-    elif "inputting" in res.keys():
-        if res["inputting"] == []:
+        hhshList = ', '.join(escape_markdown(x) for x in trans)
+    elif "inputting" in res:
+        inputting = cast(list[str], res["inputting"])
+        if inputting == []:
             return ""
-        hhshList = ', '.join(escape_markdown(x) for x in res["inputting"])
+        hhshList = ', '.join(escape_markdown(x) for x in inputting)
     else:
         return ""
-    return '*' + escape_markdown(res["name"]) + ' 的意思：*\n' + hhshList + "\n"
+    return '*' + escape_markdown(cast(str, res["name"])) + ' 的意思：*\n' + hhshList + "\n"
 
 def getWords(hhsh: str):
     return_value = ""
     r = requests.post(
         'https://lab.magiconch.com/api/nbnhhsh/guess', data={"text": hhsh}, timeout=5)
     r.raise_for_status()
-    j = r.json()
+    j = cast(list[Mapping[str, object]], r.json())
     if j == []:
         return ""
     for searchWord in j:
         return_value = return_value + processResult(searchWord)
     return return_value
 
-def run(querybody: InlineQuery, _):
+def run(querybody: InlineQuery, _: object) -> InlineQueryResultArticle | None:
     try:
         hhsh = getWords(querybody.query)
     except (requests.RequestException, ValueError, KeyError):

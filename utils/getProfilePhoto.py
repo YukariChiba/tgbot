@@ -3,6 +3,8 @@ import logging
 import os
 import uuid
 from datetime import datetime, timedelta, timezone
+from http.client import HTTPResponse
+from typing import cast
 from urllib.request import Request, urlopen
 
 from bs4 import BeautifulSoup as BS
@@ -33,8 +35,8 @@ def _downloadProfilePhoto(user: str):
             "https://t.me/" + user,
             headers={"User-Agent": USER_AGENT},
         )
-        with urlopen(request, timeout=10) as response:
-            if getattr(response, "status", 200) != 200:
+        with cast(HTTPResponse, urlopen(request, timeout=10)) as response:
+            if response.status != 200:
                 return None
             page = response.read()
         soup = BS(page, "html.parser")
@@ -49,8 +51,8 @@ def _downloadProfilePhoto(user: str):
             image_src,
             headers={"User-Agent": USER_AGENT},
         )
-        with urlopen(image_request, timeout=10) as response:
-            if getattr(response, "status", 200) != 200:
+        with cast(HTTPResponse, urlopen(image_request, timeout=10)) as response:
+            if response.status != 200:
                 return None
             data = response.read()
 

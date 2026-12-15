@@ -1,6 +1,7 @@
 import asyncio
 import logging
 import os
+from typing import Protocol, cast
 
 from telegram import Update
 from telegram.ext import CommandHandler, ContextTypes
@@ -17,6 +18,38 @@ tmdb = TMDb()
 tmdb_base_url = "https://image.tmdb.org/t/p/w500"
 
 
+class _TVShow(Protocol):
+    name: str
+    overview: str | None
+    first_air_date: str | None
+    id: int
+    poster_path: str | None
+
+
+class _Movie(Protocol):
+    title: str
+    overview: str | None
+    release_date: str | None
+    id: int
+    poster_path: str | None
+
+
+class _TVSearcher(Protocol):
+    def search(self, term: str) -> list[_TVShow]: ...
+
+
+class _MovieSearcher(Protocol):
+    def search(self, term: str) -> list[_Movie]: ...
+
+
+def _search_tv(term: str) -> list[_TVShow]:
+    return cast(_TVSearcher, cast(object, TV())).search(term)
+
+
+def _search_movie(term: str) -> list[_Movie]:
+    return cast(_MovieSearcher, cast(object, Movie())).search(term)
+
+
 def load():
     global tmdb
     tmdb.api_key = os.getenv("MODULE_TMDB_KEY")
@@ -25,20 +58,22 @@ def load():
 
 
 async def run_tv(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    if update.message is None:
+        return
     global tmdb
     arg = " ".join(context.args or [])
     if len(arg) >= 1 and len(arg) <= 40:
         try:
-            show = await asyncio.wait_for(
-                asyncio.to_thread(lambda: TV().search(arg)), timeout=15
+            shows = await asyncio.wait_for(
+                asyncio.to_thread(_search_tv, arg), timeout=15
             )
         except Exception:
             logger.exception("TMDB TV search failed")
             await update.message.reply_text(
                 "`Error: Search failed.`", parse_mode='Markdown')
             return
-        if len(show) > 0:
-            show = show[0]
+        if len(shows) > 0:
+            show = shows[0]
             returnText = "*Title*: {0}\n".format(escape_markdown(show.name))
             if show.overview:
                 returnText = returnText + \
@@ -63,20 +98,22 @@ async def run_tv(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
 
 
 async def run_movie(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    if update.message is None:
+        return
     global tmdb
     arg = " ".join(context.args or [])
     if len(arg) >= 1 and len(arg) <= 40:
         try:
-            mv = await asyncio.wait_for(
-                asyncio.to_thread(lambda: Movie().search(arg)), timeout=15
+            movies = await asyncio.wait_for(
+                asyncio.to_thread(_search_movie, arg), timeout=15
             )
         except Exception:
             logger.exception("TMDB movie search failed")
             await update.message.reply_text(
                 "`Error: Search failed.`", parse_mode='Markdown')
             return
-        if len(mv) > 0:
-            mv = mv[0]
+        if len(movies) > 0:
+            mv = movies[0]
             returnText = "*Title*: {0}\n".format(escape_markdown(mv.title))
             if mv.overview:
                 returnText = returnText + \

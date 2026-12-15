@@ -2,9 +2,10 @@ import asyncio
 import logging
 import os
 import uuid
+from typing import Protocol, cast
 
 from PIL import Image
-from pyzbar.pyzbar import decode
+from pyzbar.pyzbar import decode  # pyright: ignore[reportUnknownVariableType]
 from telegram import Update
 from telegram.ext import CommandHandler, ContextTypes
 
@@ -22,12 +23,18 @@ def load():
     logger.info("QRCode Plugin Loaded!")
 
 
-def _decode_qr(path: str):
+class _DecodedQRCode(Protocol):
+    data: bytes
+
+
+def _decode_qr(path: str) -> list[_DecodedQRCode]:
     with Image.open(path) as image:
-        return decode(image)
+        return cast(list[_DecodedQRCode], decode(image))
 
 
 async def run(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    if update.message is None:
+        return
     reply_message = update.message.reply_to_message
     if reply_message and len(context.args or []) == 0:
         target = None
@@ -50,7 +57,7 @@ async def run(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
                 if os.path.exists(tmpfile):
                     os.remove(tmpfile)
 
-            resultlist = []
+            resultlist: list[str] = []
             for decd in result:
                 resultlist.append("`{}`\n".format(
                     escape_markdown(decd.data.decode("utf-8", errors="replace"))))

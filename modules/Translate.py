@@ -1,5 +1,6 @@
 import asyncio
 import logging
+from typing import Protocol, cast
 
 from googletrans import Translator
 from telegram import Update
@@ -14,6 +15,12 @@ enabled = True
 translator = None
 
 
+class _Translation(Protocol):
+    src: str
+    dest: str
+    text: str
+
+
 def load():
     global translator
     translator = Translator()
@@ -21,7 +28,11 @@ def load():
 
 
 async def run(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    if update.message is None:
+        return
     global translator
+    if translator is None:
+        return
     reply_message = update.message.reply_to_message
     if context.args and reply_message and len(context.args) <= 1:
         if reply_message.text:
@@ -30,11 +41,14 @@ async def run(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
                 if len(context.args) == 1:
                     dest = context.args[0]
                 try:
-                    result = await asyncio.wait_for(
-                        asyncio.to_thread(
-                            translator.translate, reply_message.text, dest=dest
+                    result = cast(
+                        _Translation,
+                        await asyncio.wait_for(
+                            asyncio.to_thread(
+                                translator.translate, reply_message.text, dest=dest
+                            ),
+                            timeout=15,
                         ),
-                        timeout=15,
                     )
                     await update.message.reply_text("Translate from `{0}` to `{1}`: \n\n{2}".format(
                         escape_markdown(result.src),

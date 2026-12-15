@@ -1,28 +1,47 @@
 import asyncio
 from types import SimpleNamespace
-from typing import Any, cast
+from typing import cast
+
+from telegram import Update
+from telegram.ext import ContextTypes
 
 from modules import Sed
 
 
 class FakeMessage:
-    def __init__(self, text=None, reply_to_message=None):
+    text: str | None
+    reply_to_message: SimpleNamespace | None
+    replies: list[tuple[str, dict[str, object]]]
+
+    def __init__(
+        self,
+        text: str | None = None,
+        reply_to_message: SimpleNamespace | None = None,
+    ) -> None:
         self.text = text
         self.reply_to_message = reply_to_message
         self.replies = []
 
-    async def reply_text(self, text, **kwargs):
+    async def reply_text(self, text: str, **kwargs: object) -> None:
         self.replies.append((text, kwargs))
 
 
-def _run(args, message_text=None, reply_text=None):
+def _run(
+    args: list[str],
+    message_text: str | None = None,
+    reply_text: str | None = None,
+) -> list[tuple[str, dict[str, object]]]:
     reply_to = SimpleNamespace(text=reply_text) if reply_text is not None else None
-    update = SimpleNamespace(
-        message=FakeMessage(text=message_text, reply_to_message=reply_to)
-    )
+    message = FakeMessage(text=message_text, reply_to_message=reply_to)
+    update = SimpleNamespace(message=message)
     context = SimpleNamespace(args=args)
-    asyncio.run(Sed.run(cast(Any, update), cast(Any, context)))
-    return update.message.replies
+    asyncio.run(
+        Sed.run(
+            cast(Update, cast(object, update)),
+            cast(ContextTypes.DEFAULT_TYPE, cast(object, context)),
+        )
+    )
+    return message.replies
 
 
 def test_sed_requires_reply_and_two_args():

@@ -1,9 +1,11 @@
 import logging
 import os
+from typing import cast
 from uuid import uuid4
 
 import requests
 from telegram import InlineQueryResultArticle, InputTextMessageContent
+from telegram._inline.inlinequery import InlineQuery
 
 from utils.telegramText import escape_markdown
 
@@ -21,14 +23,14 @@ def filter(arg: str):
 def getYiYan():
     r = requests.get('https://v1.hitokoto.cn', timeout=5)
     r.raise_for_status()
-    j = r.json()
+    j = cast(dict[str, str], r.json())
     return {
         "md": escape_markdown(j["hitokoto"]) + "\n\t_--" + escape_markdown(j["from"]) + "_",
         "desc": j["hitokoto"],
     }
 
 
-def run(querybody, _):
+def run(_querybody: InlineQuery, _: object) -> InlineQueryResultArticle | None:
     try:
         yiyan = getYiYan()
     except (requests.RequestException, KeyError, ValueError):

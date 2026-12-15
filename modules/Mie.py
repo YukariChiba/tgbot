@@ -12,6 +12,8 @@ def load():
     logger.info("Mie Plugin Loaded!")
 
 async def run(update: Update, _: ContextTypes.DEFAULT_TYPE) -> None:
+    if update.message is None:
+        return
     await update.message.reply_text("咩～")
 
 
