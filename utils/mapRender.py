@@ -43,13 +43,3 @@ def getImageCluster(lat_deg: float, lon_deg: float, lat_deg2: float, lon_deg2: f
             with Image.open(BytesIO(response.content)) as tile:
                 Cluster.paste(tile, box=((xtile-xmin)*256,  (ytile-ymin)*256))
     return Cluster
-
-
-if __name__ == '__main__':
-    import matplotlib.pyplot as plt
-    import numpy as np
-    a = getImageCluster(38.5, -77.04, 39.5,  -76.04, 4)
-    fig = plt.figure()  # pyright: ignore[reportUnknownMemberType]
-    fig.patch.set_facecolor('white')
-    plt.imshow(np.asarray(a))  # pyright: ignore[reportUnknownMemberType]
-    plt.show()  # pyright: ignore[reportUnknownMemberType]

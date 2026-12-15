@@ -1,15 +1,13 @@
 python-dotenv
 python-telegram-bot
 Pillow
-matplotlib
 requests
 maidenhead
 beautifulsoup4
-pyzbar
 tmdbv3api
 emoji
-cairosvg
-googletrans-py
 dice
 mcstatus
 pilmoji
+aiogtrans
+zxing-cpp
