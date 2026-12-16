@@ -1,13 +1,10 @@
 import logging
 
-from dotenv import load_dotenv
 from telegram import Update
 from telegram.ext import Application, ContextTypes
 
 import modules as bot_modules
 from utils.init import getEnvSafe, init, setup_logging
-
-load_dotenv()
 
 logger = logging.getLogger(__name__)
 

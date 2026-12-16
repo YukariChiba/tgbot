@@ -101,8 +101,6 @@ handlers = [CommandHandler("dress", run, block=False),
 
 
 def test():
-    from dotenv import load_dotenv
-    load_dotenv()
     load()
     print(random.choice(dresslist[random.choice(list(dresslist.keys()))]))
 
